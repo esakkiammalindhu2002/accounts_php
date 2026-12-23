@@ -1,0 +1,10 @@
+<?php require '../includes/functions.php'; user(); require '../includes/header.php';
+$ok=fn($v,$d)=>preg_match('/^\d{4}-\d\d-\d\d$/',$v)?$v:$d;$from=$ok(get('from'),date('Y-01-01'));$to=$ok(get('to'),date('Y-m-d'));$r=[$from,$to];
+echo '<h1 class="h3">Reports</h1><form class="row g-2 mb-3 d-print-none">';field('from','From','date',false,$from);field('to','To','date',false,$to);echo '<div><button class="btn btn-primary">Show</button> <button type="button" class="btn btn-secondary" onclick="print()">Print</button></div></form>';
+$j='financial_transactions t JOIN journal_lines l ON l.transaction_id=t.id';
+[$inc,$exp]=q("SELECT COALESCE(SUM(IF(l.account_id=6,l.credit-l.debit,0)),0),COALESCE(SUM(IF(l.account_id IN(7,8),l.debit-l.credit,0)),0) FROM $j WHERE t.txn_date BETWEEN ? AND ?",$r)->fetch(PDO::FETCH_NUM);
+echo "<p>Income <b>$inc</b> · Expense <b>$exp</b> · Profit or loss <b>".money((int)round(($inc-$exp)*100)).'</b></p><h2 class="h5">By project</h2>';
+table(['Project','Income','Expense'],rows("SELECT COALESCE(p.name,'General'),SUM(IF(l.account_id=6,l.credit-l.debit,0)),SUM(IF(l.account_id IN(7,8),l.debit-l.credit,0)) FROM $j LEFT JOIN projects p ON p.id=t.project_id WHERE t.txn_date BETWEEN ? AND ? GROUP BY t.project_id,p.name",$r));
+echo '<h2 class="h5">Transactions</h2>';
+table(['Date','Source','Account','Debit','Credit'],rows("SELECT t.txn_date,t.source,a.name,l.debit,l.credit FROM $j JOIN accounts a ON a.id=l.account_id WHERE t.txn_date BETWEEN ? AND ? ORDER BY t.txn_date,t.id,l.id",$r));
+require '../includes/footer.php';
